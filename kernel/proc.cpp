@@ -577,15 +577,14 @@ void exec_image(const char* path_in, const char* const* argv_in, const char* con
 
     if (tweaks_opt_in && !safe_mode_env && !safe_mode_active && is_tweak_target(path_buf) &&
         !host_exists("/var/mobile/.eksafemode") &&
-        !host_exists("/var/jb/var/mobile/.eksafemode") &&
-        !host_exists("/var/jb/usr/lib/ellekit/.safemode")) {
+        !host_exists("/usr/lib/ellekit/.safemode")) {
       const char* injector = nullptr;
-      if (host_exists("/var/jb/usr/lib/TweakInject.dylib"))
-        injector = "/var/jb/usr/lib/TweakInject.dylib";
-      else if (host_exists("/var/jb/usr/lib/ellekit/libinjector.dylib"))
-        injector = "/var/jb/usr/lib/ellekit/libinjector.dylib";
-      if (injector && (dir_has_dylib("/var/jb/usr/lib/TweakInject") ||
-                       dir_has_dylib("/var/jb/Library/MobileSubstrate/DynamicLibraries"))) {
+      if (host_exists("/usr/lib/TweakInject.dylib"))
+        injector = "/usr/lib/TweakInject.dylib";
+      else if (host_exists("/usr/lib/ellekit/libinjector.dylib"))
+        injector = "/usr/lib/ellekit/libinjector.dylib";
+      if (injector && (dir_has_dylib("/usr/lib/TweakInject") ||
+                       dir_has_dylib("/Library/MobileSubstrate/DynamicLibraries"))) {
         bool injected = false;
         if (insert_idx >= 0) {
           if (strstr(envp[insert_idx] + 22, injector) != nullptr) {

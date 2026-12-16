@@ -55,10 +55,9 @@ final class SileoBootstrap {
     }
 
     static boolean isInstalled(File root) {
-        File jb = new File(root, "private/var/jb");
         if (Files.exists(pending(root).toPath(), LinkOption.NOFOLLOW_LINKS)) return false;
-        return new File(jb, "Library/dpkg/status").isFile()
-                || new File(jb, ".installed_dopamine").isFile();
+        return new File(root, "Library/dpkg/status").isFile()
+                || new File(root, ".installed_dopamine").isFile();
     }
 
     static void installOrRefresh(File apkArchive, File root, boolean enabled) throws IOException {
@@ -73,7 +72,7 @@ final class SileoBootstrap {
     static void installOrRefresh(File apkArchive, File root, boolean enabled, ModeSetter modes)
             throws IOException {
         if (!enabled) return;
-        File jb = new File(root, "private/var/jb");
+        File jb = root;
         File stamp = new File(root, "System/Library/Caches/idroid/.sileo-stamp");
         boolean initialized = isInstalled(root);
 
@@ -164,7 +163,7 @@ final class SileoBootstrap {
         normalizeTweakInjectLayout(jb, modes);
 
         byte[] uicacheShim = (
-            "#!/var/jb/bin/sh\n"
+            "#!/bin/sh\n"
             + "if [ -p /private/var/mobile/Media/iDroidInbox/.wake ]; then\n"
             + "  printf '1' > /private/var/mobile/Media/iDroidInbox/.wake 2>/dev/null || true\n"
             + "fi\n"
@@ -246,7 +245,7 @@ final class SileoBootstrap {
         File[] remaining = dynLibs.toFile().listFiles();
         if (remaining == null || remaining.length == 0) {
             Files.deleteIfExists(dynLibs);
-            Files.createSymbolicLink(dynLibs, Paths.get("/var/jb/usr/lib/TweakInject"));
+            Files.createSymbolicLink(dynLibs, Paths.get("/usr/lib/TweakInject"));
         }
     }
 

@@ -22,8 +22,8 @@
 // refuses keychain calls from a client whose entitlements name no access group
 // (errSecMissingEntitlement).
 //
-// When the optional Procursus/Sileo rootless bootstrap (/private/var/jb) is installed,
-// this daemon also synchronizes /private/var/jb/Applications/*.app bundles into
+// When the optional Procursus/Sileo rootless bootstrap (/) is installed,
+// this daemon also synchronizes /Applications/*.app bundles into
 // containermanagerd + LaunchServices and exposes a peer-authenticated package service
 // (/private/var/idroid/pkgd.sock) for Sileo's giveMeRoot helper (idroid-pkgclient).
 //
@@ -93,7 +93,7 @@ extern SInt32 displayNotice(CFTimeInterval timeout, CFOptionFlags flags, CFURLRe
 
 static NSString* const kTransactions = @"/private/var/mobile/Library/iDroidInstallTransactions";
 static NSString* const kInbox = @"/private/var/mobile/Media/iDroidInbox";
-static NSString* const kJBApps = @"/private/var/jb/Applications";
+static NSString* const kJBApps = @"/Applications";
 static NSString* const kJBRegisteredApps = @"/private/var/idroid/jb-apps.plist";
 static NSString* const kPkgClientBinary = @"/usr/libexec/idroid-pkgclient";
 // (Not in /var/run, which the boot makes anew: the app watches the directory.)
@@ -606,26 +606,26 @@ static NSString* installEntry(NSString* entry, NSString** name, NSString** insta
 }
 
 static void ensureManagedHelpers(void) {
-  if (!realDirectory(@"/private/var/jb")) return;
+  if (!realDirectory(@"/")) return;
   NSMutableDictionary<NSString*, id>* cache = [NSMutableDictionary dictionary];
   JBSignBinary signFn = ^enum AdhocSignResult(NSString* p, NSMutableDictionary<NSString*, id>* c) {
     return signBinary(p, c, NO);
   };
   static NSString* const kHelpers[] = {
-      @"/private/var/jb/usr/bin/sbreload",
-      @"/private/var/jb/usr/bin/ldrestart",
-      @"/private/var/jb/usr/bin/launchctl",
-      @"/private/var/jb/sbin/reboot",
+      @"/usr/bin/sbreload",
+      @"/usr/bin/ldrestart",
+      @"/usr/bin/launchctl",
+      @"/sbin/reboot",
   };
   for (size_t i = 0; i < sizeof(kHelpers) / sizeof(kHelpers[0]); ++i) {
     if (realDirectory(kHelpers[i].stringByDeletingLastPathComponent)) {
       (void)installPkgClientBinaryAt(kHelpers[i], kPkgClientBinary, signFn, cache);
     }
   }
-  NSString* uicache = @"/private/var/jb/usr/bin/uicache";
+  NSString* uicache = @"/usr/bin/uicache";
   if (realDirectory(uicache.stringByDeletingLastPathComponent)) {
     static NSString* const kUicacheScript =
-        @"#!/var/jb/bin/sh\n"
+        @"#!/bin/sh\n"
          "if [ -p /private/var/mobile/Media/iDroidInbox/.wake ]; then\n"
          "  printf '1' > /private/var/mobile/Media/iDroidInbox/.wake 2>/dev/null || true\n"
          "fi\n"
@@ -636,7 +636,7 @@ static void ensureManagedHelpers(void) {
     }
     chmod(uicache.fileSystemRepresentation, 0755);
   }
-  NSString* sileoSrc = @"/private/var/jb/Applications/Sileo.app";
+  NSString* sileoSrc = @"/Applications/Sileo.app";
   if (realDirectory(sileoSrc)) {
     (void)installPkgClientBinaryAt([sileoSrc stringByAppendingPathComponent:@"giveMeRoot"],
                                    kPkgClientBinary, signFn, cache);
@@ -825,7 +825,7 @@ static void watchControls(void) {
 // ---- Rootless bootstrap one-time preparation (serialized off the critical watchHome path) ----
 
 static void repairDpkgStatusVirtualPackages(void) {
-  NSString* statusPath = @"/private/var/jb/Library/dpkg/status";
+  NSString* statusPath = @"/Library/dpkg/status";
   NSString* status = [NSString stringWithContentsOfFile:statusPath encoding:NSUTF8StringEncoding error:nil];
   if (!status) return;
 
@@ -866,17 +866,17 @@ static void prepBootstrapOnce(void) {
   static dispatch_once_t once;
   dispatch_once(&once, ^{
     @autoreleasepool {
-      if (!realDirectory(@"/private/var/jb")) return;
+      if (!realDirectory(@"/")) return;
 
       // Run Procursus's one-time prep_bootstrap.sh without interactive prompts so base package
       // postinst scripts and pwd_mkdb run while keeping the guest root account locked.
-      const char* prepScript = "/var/jb/prep_bootstrap.sh";
+      const char* prepScript = "/prep_bootstrap.sh";
       struct stat st;
       if (stat(prepScript, &st) == 0) {
-        char* argv[] = {(char*)"/var/jb/bin/sh", (char*)prepScript, NULL};
+        char* argv[] = {(char*)"/bin/sh", (char*)prepScript, NULL};
         char* envp[] = {
             (char*)"NO_PASSWORD_PROMPT=1",
-            (char*)"PATH=/var/jb/usr/bin:/var/jb/bin:/var/jb/usr/sbin:/var/jb/sbin:/usr/bin:/bin:/usr/sbin:/sbin",
+            (char*)"PATH=/usr/bin:/bin:/usr/sbin:/sbin:/usr/bin:/bin:/usr/sbin:/sbin",
             NULL,
         };
         pid_t pid = -1;
@@ -958,10 +958,10 @@ static BOOL pkgVerifySileoBundleDir(NSString* bundleDir) {
 }
 
 static BOOL pkgIsDirectRebootHelperPath(const char* peerReal) {
-  return strcmp(peerReal, "/private/var/jb/usr/bin/sbreload") == 0 ||
-         strcmp(peerReal, "/private/var/jb/usr/bin/ldrestart") == 0 ||
-         strcmp(peerReal, "/private/var/jb/usr/bin/launchctl") == 0 ||
-         strcmp(peerReal, "/private/var/jb/sbin/reboot") == 0;
+  return strcmp(peerReal, "/usr/bin/sbreload") == 0 ||
+         strcmp(peerReal, "/usr/bin/ldrestart") == 0 ||
+         strcmp(peerReal, "/usr/bin/launchctl") == 0 ||
+         strcmp(peerReal, "/sbin/reboot") == 0;
 }
 
 static BOOL authenticatePkgPeer(int cfd, BOOL* outRebootOnly) {
@@ -989,7 +989,7 @@ static BOOL authenticatePkgPeer(int cfd, BOOL* outRebootOnly) {
   if (!realpath(parentRaw, parentReal)) return NO;
 
   const char* kContainerPrefix = "/private/var/containers/Bundle/Application/";
-  const char* kJbAppsPrefix = "/private/var/jb/Applications/";
+  const char* kJbAppsPrefix = "/Applications/";
 
   if (pkgIsDirectRebootHelperPath(peerReal)) {
     const char* kSileoSuffix = "/Sileo.app/Sileo";
@@ -1053,12 +1053,12 @@ static BOOL pkgMatchesDir(const char* norm, const char* dir) {
 static BOOL pkgIsWritablePath(const char* p) {
   if (pkgHasDotDot(p)) return NO;
   const char* n = pkgNormalizePath(p);
-  if (!(pkgMatchesDir(n, "/var/jb/etc/apt") ||
-        pkgMatchesDir(n, "/var/jb/var/lib/apt") ||
-        pkgMatchesDir(n, "/var/jb/var/cache/apt") ||
-        pkgMatchesDir(n, "/var/jb/Library/dpkg") ||
-        pkgMatchesDir(n, "/var/jb/Library/LaunchDaemons") ||
-        pkgMatchesDir(n, "/var/jb/tmp"))) {
+  if (!(pkgMatchesDir(n, "/etc/apt") ||
+        pkgMatchesDir(n, "/var/lib/apt") ||
+        pkgMatchesDir(n, "/var/cache/apt") ||
+        pkgMatchesDir(n, "/Library/dpkg") ||
+        pkgMatchesDir(n, "/Library/LaunchDaemons") ||
+        pkgMatchesDir(n, "/tmp"))) {
     return NO;
   }
   char probe[PATH_MAX];
@@ -1070,12 +1070,12 @@ static BOOL pkgIsWritablePath(const char* p) {
     *slash = '\0';
   }
   const char* rn = pkgNormalizePath(resolved);
-  return pkgMatchesDir(rn, "/var/jb/etc/apt") ||
-         pkgMatchesDir(rn, "/var/jb/var/lib/apt") ||
-         pkgMatchesDir(rn, "/var/jb/var/cache/apt") ||
-         pkgMatchesDir(rn, "/var/jb/Library/dpkg") ||
-         pkgMatchesDir(rn, "/var/jb/Library/LaunchDaemons") ||
-         pkgMatchesDir(rn, "/var/jb/tmp");
+  return pkgMatchesDir(rn, "/etc/apt") ||
+         pkgMatchesDir(rn, "/var/lib/apt") ||
+         pkgMatchesDir(rn, "/var/cache/apt") ||
+         pkgMatchesDir(rn, "/Library/dpkg") ||
+         pkgMatchesDir(rn, "/Library/LaunchDaemons") ||
+         pkgMatchesDir(rn, "/tmp");
 }
 
 static BOOL pkgIsReadableSourcePath(const char* p) {
@@ -1233,9 +1233,9 @@ static int pkgRunAllowedBinary(int cfd, const char* binPath, uint32_t argc, char
 
   char* envp[10];
   int ei = 0;
-  envp[ei++] = (char*)"PATH=/var/jb/usr/bin:/var/jb/bin:/var/jb/usr/sbin:/var/jb/sbin:/usr/bin:/bin:/usr/sbin:/sbin";
+  envp[ei++] = (char*)"PATH=/usr/bin:/bin:/usr/sbin:/sbin:/usr/bin:/bin:/usr/sbin:/sbin";
   envp[ei++] = (char*)"HOME=/var/root";
-  envp[ei++] = (char*)"TMPDIR=/var/jb/tmp";
+  envp[ei++] = (char*)"TMPDIR=/tmp";
   envp[ei++] = (char*)"TERM=dumb";
   envp[ei++] = (char*)"DEBIAN_FRONTEND=noninteractive";
   if (wantFinishFd6) {
@@ -1306,14 +1306,14 @@ static const char* pkgResolveCommandName(const char* raw) {
   if (!raw || !raw[0]) return NULL;
   if (!strchr(raw, '/')) return raw;
   static const char* const kPrefixes[] = {
-      "/var/jb/usr/bin/",
-      "/private/var/jb/usr/bin/",
-      "/var/jb/bin/",
-      "/private/var/jb/bin/",
-      "/var/jb/usr/sbin/",
-      "/private/var/jb/usr/sbin/",
-      "/var/jb/sbin/",
-      "/private/var/jb/sbin/",
+      "/usr/bin/",
+      "/usr/bin/",
+      "/bin/",
+      "/bin/",
+      "/usr/sbin/",
+      "/usr/sbin/",
+      "/sbin/",
+      "/sbin/",
       "/usr/bin/",
       "/bin/",
       "/usr/sbin/",
@@ -1464,7 +1464,7 @@ static void handlePkgClient(int cfd) {
   for (size_t i = 0; i < sizeof(kPkgManagers) / sizeof(kPkgManagers[0]); ++i) {
     if (strcmp(cmd, kPkgManagers[i]) == 0) {
       char binPath[128];
-      snprintf(binPath, sizeof binPath, "/var/jb/usr/bin/%s", cmd);
+      snprintf(binPath, sizeof binPath, "/usr/bin/%s", cmd);
       char* orig0 = argv[0];
       argv[0] = binPath;
       pkgRunAllowedBinary(cfd, binPath, argc, argv);
@@ -1548,7 +1548,7 @@ static void handlePkgClient(int cfd) {
     }
 
     char binPath[128];
-    snprintf(binPath, sizeof binPath, "/var/jb/usr/bin/%s", cmd);
+    snprintf(binPath, sizeof binPath, "/usr/bin/%s", cmd);
     char* orig0 = argv[0];
     argv[0] = binPath;
     pkgRunAllowedBinary(cfd, binPath, argc, argv);
@@ -1567,7 +1567,7 @@ done:
 static void watchPkgService(void) {
   dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
     prepBootstrapOnce();
-    if (!realDirectory(@"/private/var/jb")) return;
+    if (!realDirectory(@"/")) return;
     mkdir("/private/var/idroid", 0755);
     unlink(kPkgSock);
     int sfd = socket(AF_UNIX, SOCK_STREAM, 0);

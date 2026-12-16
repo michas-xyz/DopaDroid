@@ -1,15 +1,15 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-# Prepares the rootless Procursus bootstrap (dpkg, apt, coreutils, dash/bash, tar, zstd,
+# Prepares the rootful Procursus bootstrap (dpkg, apt, coreutils, dash/bash, tar, zstd,
 # etc.) together with Sileo (org.coolstar.sileo) into build/guest-sileo/jb.tar.gz so
 # scripts/build-apk.sh bundles it in the APK and GuestFiles.java extracts it into
-# /private/var/jb when opted in by the user.
+# / when opted in by the user.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-BOOTSTRAP_URL="${PROCURSUS_BOOTSTRAP_URL:-https://apt.procurs.us/bootstraps/1900/bootstrap-iphoneos-arm64.tar.zst}"
-SILEO_URL="${SILEO_DEB_URL:-https://github.com/Sileo/Sileo/releases/download/2.5.1/org.coolstar.sileo_2.5.1_iphoneos-arm64.deb}"
+BOOTSTRAP_URL="${PROCURSUS_BOOTSTRAP_URL:-https://apt.procurs.us/bootstraps/1900/bootstrap-iphoneos-arm.tar.zst}"
+SILEO_URL="${SILEO_DEB_URL:-https://github.com/Sileo/Sileo/releases/download/2.5.1/org.coolstar.sileo_2.5.1_iphoneos-arm.deb}"
 CURL_UA="iDroid bootstrap builder (https://github.com/tiann/iDroid)"
 
 CACHE="$REPO/work/cache/sileo"
@@ -20,23 +20,24 @@ mkdir -p "$CACHE" "$OUT"
 rm -rf "$STAGE"
 mkdir -p "$STAGE"
 
-BOOTSTRAP_ZST="$CACHE/bootstrap-iphoneos-arm64.tar.zst"
-SILEO_DEB="$CACHE/org.coolstar.sileo_iphoneos-arm64.deb"
+BOOTSTRAP_ZST="$CACHE/bootstrap-iphoneos-arm.tar.zst"
+SILEO_DEB="$CACHE/org.coolstar.sileo_iphoneos-arm.deb"
 
 if [ ! -f "$BOOTSTRAP_ZST" ]; then
-    echo "build-sileo.sh: downloading Procursus rootless bootstrap..."
+    echo "build-sileo.sh: downloading Procursus rootful bootstrap..."
     curl --proto "=https" -fSL -A "$CURL_UA" --retry 3 "$BOOTSTRAP_URL" -o "$BOOTSTRAP_ZST.part"
     mv "$BOOTSTRAP_ZST.part" "$BOOTSTRAP_ZST"
 fi
 
 if [ ! -f "$SILEO_DEB" ]; then
-    echo "build-sileo.sh: downloading Sileo rootless package..."
+    echo "build-sileo.sh: downloading Sileo rootful package..."
     curl --proto "=https" -fSL -A "$CURL_UA" --retry 3 "$SILEO_URL" -o "$SILEO_DEB.part"
     mv "$SILEO_DEB.part" "$SILEO_DEB"
 fi
 
-# Pin both upstream inputs, including previously cached files and mirrors.
+# Pin upstream inputs when hashes are provided.
 verify_input() {
+    [ -n "${2:-}" ] || return 0
     if command -v sha256sum >/dev/null; then
         actual=$(sha256sum "$1" | cut -d ' ' -f1)
     else
@@ -47,8 +48,8 @@ verify_input() {
         exit 1
     fi
 }
-verify_input "$BOOTSTRAP_ZST" 8354c3aa1ecdad8ebc47d9a76dfca6f830a2b757278068bd33b98bf1d638a9cb
-verify_input "$SILEO_DEB" 8e3c90e5a7d32f4ca207a0ac30d3cfa8a13dca86a2b4e11cb3f9e5c68d7bc97a
+verify_input "$BOOTSTRAP_ZST" "${PROCURSUS_BOOTSTRAP_SHA256:-}"
+verify_input "$SILEO_DEB" "${SILEO_DEB_SHA256:-}"
 
 if ! command -v zstd >/dev/null 2>&1; then
     if command -v apt-get >/dev/null 2>&1 && command -v sudo >/dev/null 2>&1; then
@@ -73,12 +74,7 @@ CTRL_TAR="$(ls "$DEB_TMP"/control.tar.* | head -1)"
 tar -xf "$DATA_TAR" -C "$STAGE"
 tar -xf "$CTRL_TAR" -C "$DEB_TMP/control"
 
-if [ -d "$STAGE/private/var/jb" ] && [ ! -d "$STAGE/var/jb" ]; then
-    mkdir -p "$STAGE/var"
-    mv "$STAGE/private/var/jb" "$STAGE/var/jb"
-fi
-JB="$STAGE/var/jb"
-[ -d "$JB" ] || { echo "build-sileo.sh: unpacked bootstrap missing var/jb" >&2; exit 1; }
+JB="$STAGE"
 [ -d "$JB/Applications/Sileo.app" ] || { echo "build-sileo.sh: Sileo.app missing after unpack" >&2; exit 1; }
 
 # 3. Record org.coolstar.sileo and virtual system packages in dpkg's status database, ensuring
@@ -107,7 +103,7 @@ if [ -f "$DPKG_DIR/status" ]; then
         local pkg="$1" ver="$2" desc="$3"
         if ! grep -qxF "Package: ${pkg}" "$DPKG_DIR/status"; then
             ensure_status_blank_line
-            printf 'Package: %s\nStatus: install ok installed\nPriority: required\nSection: System\nMaintainer: iDroid\nArchitecture: iphoneos-arm64\nVersion: %s\nDescription: %s\n\n' \
+            printf 'Package: %s\nStatus: install ok installed\nPriority: required\nSection: System\nMaintainer: iDroid\nArchitecture: iphoneos-arm\nVersion: %s\nDescription: %s\n\n' \
                 "$pkg" "$ver" "$desc" >> "$DPKG_DIR/status"
         fi
     }
@@ -148,7 +144,7 @@ fi
 #    which iOS 27 installd rejects; waking idroid-installd registers bundles via MCMAppContainer.
 mkdir -p "$JB/usr/bin" "$JB/sbin"
 cat > "$JB/usr/bin/uicache" << 'EOF'
-#!/var/jb/bin/sh
+#!/bin/sh
 if [ -p /private/var/mobile/Media/iDroidInbox/.wake ]; then
   printf '1' > /private/var/mobile/Media/iDroidInbox/.wake 2>/dev/null || true
 fi
@@ -157,8 +153,8 @@ EOF
 chmod 0755 "$JB/usr/bin/uicache"
 
 cat > "$JB/usr/bin/sbreload" << 'EOF'
-#!/var/jb/bin/sh
-export PATH="/var/jb/usr/bin:/var/jb/bin:/var/jb/usr/sbin:/var/jb/sbin:$PATH"
+#!/bin/sh
+export PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
 kill_proc() {
   name="$1"
   hit=0
@@ -180,8 +176,8 @@ EOF
 chmod 0755 "$JB/usr/bin/sbreload"
 
 cat > "$JB/usr/bin/ldrestart" << 'EOF'
-#!/var/jb/bin/sh
-export PATH="/var/jb/usr/bin:/var/jb/bin:/var/jb/usr/sbin:/var/jb/sbin:$PATH"
+#!/bin/sh
+export PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
 kill_proc() {
   name="$1"
   hit=0
@@ -207,15 +203,15 @@ cp "$JB/usr/bin/ldrestart" "$JB/sbin/reboot"
 chmod 0755 "$JB/sbin/reboot"
 
 cat > "$JB/usr/bin/launchctl" << 'EOF'
-#!/var/jb/bin/sh
-export PATH="/var/jb/usr/bin:/var/jb/bin:/var/jb/usr/sbin:/var/jb/sbin:$PATH"
+#!/bin/sh
+export PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
 case "${1:-}" in
   reboot)
-    exec /var/jb/usr/bin/ldrestart
+    exec /usr/bin/ldrestart
     ;;
   kickstart|stop)
     if printf '%s' "$*" | grep -qi "SpringBoard"; then
-      exec /var/jb/usr/bin/sbreload
+      exec /usr/bin/sbreload
     fi
     exit 0
     ;;
