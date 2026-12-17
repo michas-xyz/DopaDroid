@@ -130,9 +130,9 @@ func sileoTar(dir string, inputs []sileoInput, w io.Writer) error {
 		return fmt.Errorf("%s: %w", inputs[1].name, err)
 	}
 	// dpkg's list of the package's files: paths in the guest, the directories above them too.
-	list := "/var\n/var/jb\n"
+	list := "/\n"
 	for _, f := range files {
-		list += "/var/jb/" + f + "\n"
+		list += "/" + f + "\n"
 	}
 	if err := tarFile(tw, "Library/dpkg/info/org.coolstar.sileo.list", 0644, []byte(list)); err != nil {
 		return err
@@ -162,15 +162,10 @@ func sileoVerify(path string, in sileoInput) error {
 	return nil
 }
 
-// jbName is an archive member's path under var/jb, or "" for one that is not under it.
+// jbName is an archive member's path relative to /.
 func jbName(name string) string {
 	name = strings.TrimSuffix(filepath.ToSlash(filepath.Clean("/"+name)), "/")
-	for _, prefix := range []string{"/private/var/jb/", "/var/jb/"} {
-		if rest, ok := strings.CutPrefix(name, prefix); ok {
-			return rest
-		}
-	}
-	return ""
+	return strings.TrimPrefix(name, "/")
 }
 
 // copyJB copies the members under var/jb of one archive to another, named from var/jb.
@@ -356,8 +351,8 @@ func debControl(control debMember) (string, error) {
 	}
 }
 
-const sileoKillProc = `#!/var/jb/bin/sh
-export PATH="/var/jb/usr/bin:/var/jb/bin:/var/jb/usr/sbin:/var/jb/sbin:$PATH"
+const sileoKillProc = `#!/bin/sh
+export PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
 kill_proc() {
   name="$1"
   hit=0
@@ -383,15 +378,15 @@ var sileoShims = []struct{ name, body string }{
 	{"usr/bin/sbreload", sileoKillProc + "kill_proc SpringBoard\nexit 0\n"},
 	{"usr/bin/ldrestart", sileoRestartAll},
 	{"sbin/reboot", sileoRestartAll},
-	{"usr/bin/launchctl", `#!/var/jb/bin/sh
-export PATH="/var/jb/usr/bin:/var/jb/bin:/var/jb/usr/sbin:/var/jb/sbin:$PATH"
+	{"usr/bin/launchctl", `#!/bin/sh
+export PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
 case "${1:-}" in
   reboot)
-    exec /var/jb/usr/bin/ldrestart
+    exec /usr/bin/ldrestart
     ;;
   kickstart|stop)
     if printf '%s' "$*" | grep -qi "SpringBoard"; then
-      exec /var/jb/usr/bin/sbreload
+      exec /usr/bin/sbreload
     fi
     exit 0
     ;;
