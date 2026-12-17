@@ -42,16 +42,16 @@ type sileoInput struct {
 // A new version of either is a new URL with its size and checksum, together.
 var sileoInputs = []sileoInput{
 	{
-		name:   "bootstrap-iphoneos-arm64.tar.zst",
-		size:   20772810,
-		sha256: "8354c3aa1ecdad8ebc47d9a76dfca6f830a2b757278068bd33b98bf1d638a9cb",
-		url:    "https://apt.procurs.us/bootstraps/1900/bootstrap-iphoneos-arm64.tar.zst",
+		name:   "bootstrap-ssh-iphoneos-arm.tar.zst",
+		size:   21721645,
+		sha256: "d1a619570f14fd074d857f5b30ee921a1a6c692f81c646cdcbafa5996a41f8bd",
+		url:    "https://apt.procurs.us/bootstraps/iphoneos-arm64/1700/bootstrap-ssh-iphoneos-arm.tar.zst",
 	},
 	{
-		name:   "org.coolstar.sileo_2.5.1_iphoneos-arm64.deb",
-		size:   2909972,
-		sha256: "8e3c90e5a7d32f4ca207a0ac30d3cfa8a13dca86a2b4e11cb3f9e5c68d7bc97a",
-		url:    "https://github.com/Sileo/Sileo/releases/download/2.5.1/org.coolstar.sileo_2.5.1_iphoneos-arm64.deb",
+		name:   "org.coolstar.sileo_2.5.1_iphoneos-arm.deb",
+		size:   2906812,
+		sha256: "85f4d93ce78d2a84b776abf91adcbdac41746e751aa3506daaceddabfbf38599",
+		url:    "https://github.com/Sileo/Sileo/releases/download/2.5.1/org.coolstar.sileo_2.5.1_iphoneos-arm.deb",
 	},
 }
 
