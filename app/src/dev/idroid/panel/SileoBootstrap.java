@@ -389,8 +389,13 @@ final class SileoBootstrap {
             }
 
             if (type == '5') {
-                mkdirs0755(dst, destRoot, modes);
-                if (mode > 0) modes.setMode(dst, mode, true);
+                if (!Files.exists(dst.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+                    mkdirs0755(dst, destRoot, modes);
+                    if (mode > 0) modes.setMode(dst, mode, true);
+                }
+                skipTarPayload(in, size);
+            } else if (Files.exists(dst.toPath(), LinkOption.NOFOLLOW_LINKS)) {
+                // Keep existing firmware files and symlinks intact (tar -k).
                 skipTarPayload(in, size);
             } else if (type == '2') {
                 mkdirs0755(dst.getParentFile(), destRoot, modes);
