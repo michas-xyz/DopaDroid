@@ -898,7 +898,7 @@ static void repairDpkgStatusVirtualPackages(void) {
         [out appendString:[out hasSuffix:@"\n"] ? @"\n" : @"\n\n"];
       }
       [out appendFormat:@"Package: %@\nStatus: install ok installed\nPriority: required\n"
-                         "Section: System\nMaintainer: iDroid\nArchitecture: iphoneos-arm64\n"
+                         "Section: System\nMaintainer: iDroid\nArchitecture: iphoneos-arm\n"
                          "Version: %@\nDescription: %@\n\n",
                         kPkgs[i][0], kPkgs[i][1], kPkgs[i][2]];
     }

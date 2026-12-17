@@ -127,8 +127,8 @@ final class SileoBootstrap {
             if (dir.isDirectory()) modes.setMode(dir, 0777, true);
         }
         File marker = new File(jb, ".installed_dopamine");
-        if (!marker.exists()) {
-            if (marker.createNewFile()) modes.setMode(marker, 0644, false);
+        if (marker.exists()) {
+            marker.delete();
         }
 
         ensureVirtualPackages(new File(jb, "Library/dpkg/status"));
@@ -163,13 +163,13 @@ final class SileoBootstrap {
             }
         }
 
-        if (new File(jb, "bin/sh").exists()) {
+        if (new File(jb, "bin/sh").exists() && !jb.equals(root)) {
             File rootBin = new File(root, "bin");
             if (!rootBin.isDirectory()) rootBin.mkdirs();
             if (rootBin.isDirectory()) modes.setMode(rootBin, 0755, true);
             Path binSh = new File(rootBin, "sh").toPath();
             if (!Files.exists(binSh, LinkOption.NOFOLLOW_LINKS)) {
-                Files.createSymbolicLink(binSh, Paths.get("/var/jb/bin/sh"));
+                Files.createSymbolicLink(binSh, Paths.get("/bin/sh"));
             }
         }
     }
@@ -250,12 +250,15 @@ final class SileoBootstrap {
             String header = "Package: " + pkg[0] + "\n";
             if (!txt.startsWith(header) && !txt.contains("\n" + header)) {
                 add.append("\nPackage: ").append(pkg[0])
-                   .append("\nStatus: install ok installed\nPriority: required\nSection: System\nMaintainer: iDroid\nArchitecture: iphoneos-arm64\nVersion: ")
+                   .append("\nStatus: install ok installed\nPriority: required\nSection: System\nMaintainer: iDroid\nArchitecture: iphoneos-arm\nVersion: ")
                    .append(pkg[1])
                    .append("\nDescription: ").append(pkg[2]).append("\n");
             }
         }
         String updated = txt.replace(
+            "Maintainer: iDroid\nArchitecture: iphoneos-arm64\n",
+            "Maintainer: iDroid\nArchitecture: iphoneos-arm\n");
+        updated = updated.replace(
             "Package: launchctl\nStatus: install ok installed\n",
             "Package: launchctl\nStatus: hold ok installed\n");
         updated = updated.replaceAll(
